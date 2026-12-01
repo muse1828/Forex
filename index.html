@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAUUSD — Double Bollinger Bands (Kathy Lien)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #0f1115; color: #e8ebf0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    padding: 20px 14px 32px;
+  }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { color: #9aa3b2; margin: 0 0 16px; line-height: 1.5; }
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .card { background: #171b22; border: 1px solid #262c38; border-radius: 12px; padding: 12px; }
+  .card small { color: #9aa3b2; display: block; margin-bottom: 4px; }
+  .card strong { font-size: 19px; }
+  .up { color: #26a69a; } .down { color: #ef5350; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+  .pill {
+    display: inline-block; padding: 5px 11px; border-radius: 999px;
+    background: #333a45; font-size: 13px; font-weight: 600;
+  }
+  .pill.live { background: #1b5e20; }
+  .pill.stale { background: #7f6000; }
+  .pill.error { background: #7f1d1d; }
+  button {
+    background: #2e7d32; color: #fff; border: 0; border-radius: 999px;
+    padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  button.secondary { background: #333a45; }
+  .tf-btn.active { background: #2e7d32; }
+  .arrow-chip {
+    display: inline-flex; gap: 6px; align-items: center;
+    background: #171b22; border: 1px solid #262c38; border-radius: 999px;
+    padding: 7px 12px; font-size: 14px; font-weight: 600;
+  }
+  .arrow-chip b { color: #9aa3b2; font-weight: 600; }
+  button:active { transform: scale(.97); }
+  .chart-wrap { background: #11141a; border: 1px solid #262c38; border-radius: 12px; padding: 10px; }
+  #tvChart { position: relative; width: 100%; height: 560px; }
+  #tvLegend { position: absolute; top: 8px; left: 8px; z-index: 2; pointer-events: none; font-size: 13px; line-height: 1.5; color: #e8ebf0; background: rgba(17, 20, 26, 0.75); padding: 4px 8px; border-radius: 6px; }
+  #tvLegend .lg-label { color: #9aa3b2; }
+  #tvLegend .lg-title { font-weight: 700; }
+  h2 { font-size: 20px; margin: 22px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 4px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #262c38; }
+  th { color: #9aa3b2; font-weight: 600; }
+  .legend, .note { color: #9aa3b2; font-size: 13px; line-height: 1.6; }
+  .legend b, .note b { color: #e8ebf0; }
+  .legend li { margin-bottom: 5px; }
+  code { background: #262c38; padding: 1px 6px; border-radius: 6px; }
+  .warn { background: #171b22; border: 1px solid #7f6000; border-radius: 12px; padding: 12px; font-size: 13px; line-height: 1.6; color: #e8ebf0; margin: 12px 0; }
+  .muse1828-nav { font-size: 12px; padding: 8px 16px; color: #9aa3b2; background: #171b22; border-bottom: 1px solid #262c38; }
+  .muse1828-nav a { color: #4ade80; text-decoration: none; }
+  .muse1828-nav a:hover { text-decoration: underline; }
+  .muse1828-footer { font-size: 12px; padding: 14px 16px 18px; color: #6b7280; text-align: center; }
+  .tv-widget-wrap { background: #11141a; border: 1px solid #262c38; border-radius: 12px; padding: 10px; height: 540px; }
+  .tv-widget-wrap .tradingview-widget-container { height: 100%; }
+</style>
+</head>
+<body>
+<!-- MUSE1828-NAV -->
+<div class="muse1828-nav">Muse1828 &middot; <a href="https://xauusd-signal-rankings.muse1828.workers.dev/">Signal rankings</a> &middot; <a href="https://edgefinder-xauusd-charts.muse1828.workers.dev/">EdgeFinder arrow</a> &middot; <a href="https://xauusd-results-dashboard.pages.dev/">EA results</a> &middot; <a href="https://muse1828-resources.muse1828.workers.dev/">All pages</a></div>
+<main>
+  <h1>XAUUSD — Double Bollinger Bands</h1>
+  <p class="sub">Kathy Lien's method: two Bollinger Band pairs on one 20-period SMA — one at &plusmn;1 standard deviation, one at &plusmn;2. The bands divide the chart into a <b>buy zone</b> (upper 1&sigma;–2&sigma;), a <b>sell zone</b> (lower 1&sigma;–2&sigma;) and a <b>neutral zone</b> between the 1&sigma; bands. Price closing in an outer zone means trend; price closing back in the neutral zone ends it. Chart axis in Singapore time (SGT).</p>
+
+  <div class="stats">
+    <div class="card"><small>Current zone</small><strong id="zoneNow">—</strong></div>
+    <div class="card"><small>Closes in zone</small><strong id="zoneCount">—</strong></div>
+    <div class="card"><small>Basis (20 SMA)</small><strong id="basisNow">—</strong></div>
+    <div class="card"><small>Upper 1&sigma; / Lower 1&sigma;</small><strong id="innerNow">—</strong></div>
+    <div class="card"><small>Upper 2&sigma; / Lower 2&sigma;</small><strong id="outerNow">—</strong></div>
+    <div class="card"><small>Last close</small><strong id="lastClose">—</strong></div>
+  </div>
+
+  <div class="row">
+    <span class="pill" id="statusPill">Loading history…</span>
+    <span id="sourceText">Source: —</span>
+    <span id="updatedText">Last update: —</span>
+  </div>
+
+  <div class="chart-wrap">
+    <div id="tvChart"><div id="tvLegend"><span class="lg-title" id="tvLegendTitle">XAUUSD · 1h · Double Bollinger Bands</span><br><span id="tvLegendOhlc">Loading candles…</span><br><span id="tvLegendBb">Loading bands…</span></div></div>
+  </div>
+
+  <div class="row">
+    <span>Timeframe:</span>
+    <button id="tf30sBtn" class="tf-btn secondary">30s</button>
+    <button id="tf1Btn" class="tf-btn secondary">1m</button>
+    <button id="tf5Btn" class="tf-btn secondary">5m</button>
+    <button id="tf15Btn" class="tf-btn secondary">15m</button>
+    <button id="tf60Btn" class="tf-btn secondary active">1h</button>
+    <button id="tf240Btn" class="tf-btn secondary">4h</button>
+    <label style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; cursor:pointer;"><input type="checkbox" id="dbbToggle" checked style="width:16px; height:16px; accent-color:#2e7d32;"> Show Double Bollinger Bands</label>
+    <span id="tfNote" class="legend">DBB's home turf is daily / 4-hour. 15m and below are shown but expect more whipsaw — no published validation for DBB on intraday gold. 30s history comes from Dukascopy ticks (BID); live ticks are Biquote mid, ~$0.08 above — expect a small step where they meet.</span>
+  </div>
+
+  <div class="row" id="arrowRow">
+    <span>Direction (live):</span>
+    <span class="arrow-chip" id="arrow30s"><b>30s</b> <span>…</span></span>
+    <span class="arrow-chip" id="arrow1m"><b>1m</b> <span>…</span></span>
+    <span class="arrow-chip" id="arrow5m"><b>5m</b> <span>…</span></span>
+    <span class="arrow-chip" id="arrow15m"><b>15m</b> <span>…</span></span>
+    <span class="legend">Arrow = the current candle's Double Bollinger zone for that timeframe — <span class="up">▲ buy zone / above 2&sigma;</span>, <span class="down">▼ sell zone / below 2&sigma;</span>, — neutral. Recomputed on every live tick, so the arrows move as the price moves.</span>
+  </div>
+
+  <h2>Recent zone episodes</h2>
+  <table id="episodeTable">
+    <thead><tr><th>Zone</th><th>From (SGT)</th><th>To (SGT)</th><th>Closes</th><th>Price in → out</th><th>Move while in zone</th></tr></thead>
+    <tbody><tr><td colspan="6">Loading…</td></tr></tbody>
+  </table>
+  <p class="note">Episodes are a regime read of past closes — how long price stayed in each zone and where it went while there. They are <b>not</b> a backtest: no stop, no target and no position sizing is applied here.</p>
+
+  <div class="warn"><b>Honest labelling:</b> this page visualises Kathy Lien's Double Bollinger Bands — it marks the zones and the current regime. It does <b>not</b> generate buy/sell signals, and no backtested performance is claimed for these rules on XAUUSD. One plain limit: the free TradingView embed widget below cannot be pre-configured with two Bollinger Bands at different standard deviations (verified in TradingView's own configurator — listing the study twice just draws two identical 2&sigma; bands). So the double bands above are computed in JavaScript on TradingView Lightweight Charts v4.2.0 — TradingView's own charting engine — while the widget below shows TradingView's built-in single Bollinger Bands (20, 2.0).</div>
+
+  <h2>How to read this</h2>
+  <ul class="legend">
+    <li><b>Rule 1 — Sell zone:</b> go short or stay short while candles close between the lower 1&sigma; and 2&sigma; bands (green shading is the buy zone, red is the sell zone). Exit when price makes a decisive move back above the zone.</li>
+    <li><b>Rule 2 — Buy zone:</b> go long or stay long while candles close between the upper 1&sigma; and 2&sigma; bands. Exit when price closes back below the zone, into neutral.</li>
+    <li><b>Rule 3 — Neutral zone:</b> between the two 1&sigma; bands there is no strong trend — do not trade trends here. Lien's advice is to switch to range trading on a shorter timeframe (about &frac14;–&frac15; of the normal one).</li>
+    <li><b>Rule 4 — Enter at the cheap end:</b> after a confirmed move into the buy zone, buy near the bottom of the zone (near the 1&sigma; line); for shorts, near the top of the sell zone. Or enter in stages (&frac13; at a time). Always with a stop — typically 1–3% of capital per trade. A common stop is the low/high of the entry candle.</li>
+    <li><b>Confirmation:</b> a wick touching a zone means nothing — the candle must <b>close</b> in the zone. This page counts a zone as <b>confirmed after 2 consecutive closes</b> in it (LuxAlgo's default); 1 close is "testing". Waiting longer cuts false moves but also cuts profit — that trade-off is the whole game.</li>
+    <li><b>Beyond the outer bands</b> (above upper 2&sigma; / below lower 2&sigma;) is an extended move, not a new entry zone — the trend may be exhausting. About 1 close in 9 lands outside the 2&sigma; bands in practice (88–89% inside), not the textbook 95%.</li>
+    <li><b>Disagreement worth knowing:</b> the trend version above <b>buys</b> a close above upper 1&sigma;. Lien's own "picking tops and bottoms" version does the opposite — it <b>shorts</b> the candle after a close above 1&sigma;. Same bands, opposite trades; context (trend vs range) decides. This page shows the trend version.</li>
+    <li><b>Failure mode:</b> ranging, choppy markets. Price whipsaws across the 1&sigma; line, each round trip costs the spread, and the right trade is often no trade. The bands also lag — entries and exits are late by construction — and during a squeeze (all four bands close together) crossings mean little until the bands expand.</li>
+  </ul>
+
+  <h2>Live XAUUSD chart (TradingView)</h2>
+  <p class="note">TradingView's own chart with its built-in Bollinger Bands (20, 2.0). The free widget cannot be pre-set to show the 1&sigma; pair as well — to see the double bands inside TradingView itself, click the <b>Indicators (fx)</b> button above the chart, add <b>Bollinger Bands</b> a second time, open its settings and change <b>StdDev to 1</b>. That change is yours only and resets when the page reloads; the chart at the top of this page is the persistent version.</p>
+  <div class="tv-widget-wrap">
+    <div class="tradingview-widget-container">
+      <div class="tradingview-widget-container__widget"></div>
+      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+      {
+        "autosize": true,
+        "symbol": "OANDA:XAUUSD",
+        "interval": "60",
+        "timezone": "Asia/Singapore",
+        "theme": "dark",
+        "style": "1",
+        "locale": "en",
+        "allow_symbol_change": true,
+        "studies": [
+          "STD;Bollinger_Bands"
+        ],
+        "support_host": "https://www.tradingview.com"
+      }
+      </script>
+    </div>
+  </div>
+
+  <p class="note">
+    History: Dukascopy M1 (bid), baked into the page — 1 Oct to 21 Nov 2026. Live: Biquote tick feed
+    (<code>https://biquote.io/api/XAUUSD</code>, mid price) updates the current candle, with Gold API
+    (<code>https://api.gold-api.com/price/XAU</code>) as fallback; Biquote M1 OHLC tops up recent candles on load.
+    Biquote bars are mid prices vs Dukascopy bid (about $0.08 apart). When the market is closed the feed is flat
+    and the page still shows the last completed candles. Sources for the method: Kathy Lien, <i>The Little Book of
+    Currency Trading</i> (Wiley, 2010); <a href="https://thesensibleguidetoforex.com/2014/03/19/4-rules-for-using-double-bollinger-bands-the-most-useful-technical-indicator-part-1/">Sensible Guide to Forex, Parts 1–2</a>;
+    <a href="https://signal2forex.com/2019/09/18/double-bollinger-band-strategy-to-trade-forex/">Signal2Forex</a>;
+    <a href="https://www.luxalgo.com/library/concept/double-bollinger-zones/">LuxAlgo Double Bollinger Zones</a>.
+    This is a price display and a model visualisation only, not financial advice.
+  </p>
+</main>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SGT = 'Asia/Singapore';
+  const BB_LEN = 20, INNER_SD = 1, OUTER_SD = 2, CONFIRM_CLOSES = 2;
+
+  function sgtParts(ts) {
+    const dtf = new Intl.DateTimeFormat('en-GB', { timeZone: SGT, hour12: false,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit' });
+    const p = dtf.formatToParts(new Date(ts));
+    const v = (t) => Number(p.find((x) => x.type === t).value);
+    return { y: v('year'), mo: v('month'), d: v('day'), h: v('hour') % 24, mi: v('minute') };
+  }
+  const fmtSGT = (ts) => {
+    const p = sgtParts(ts);
+    const dd = String(p.d).padStart(2, '0'), mm = String(p.mo).padStart(2, '0');
+    const hh = String(p.h).padStart(2, '0'), mi = String(p.mi).padStart(2, '0');
+    return dd + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p.mo - 1] + ' ' + hh + ':' + mi;
+  };
+  const fmtPrice = (n) => (n === null || n === undefined || Number.isNaN(n)) ? '—' : '$' + Number(n).toFixed(2);
+
+  // ---------- DBB math ----------
+  // Population stdev of closes (TradingView ta.stdev), SMA basis.
+  function computeBB(candles) {
+    const out = new Array(candles.length).fill(null);
+    for (let i = BB_LEN - 1; i < candles.length; i++) {
+      let sum = 0;
+      for (let j = i - BB_LEN + 1; j <= i; j++) sum += candles[j].close;
+      const basis = sum / BB_LEN;
+      let sq = 0;
+      for (let j = i - BB_LEN + 1; j <= i; j++) sq += (candles[j].close - basis) * (candles[j].close - basis);
+      const sd = Math.sqrt(sq / BB_LEN);
+      out[i] = { basis, b1: basis + INNER_SD * sd, b2: basis - INNER_SD * sd, a1: basis + OUTER_SD * sd, a2: basis - OUTER_SD * sd };
+    }
+    return out;
+  }
+  // Zone of a close vs its bands. A close exactly on the 1-sigma line is NOT inside the zone.
+  function zoneOf(close, bb) {
+    if (!bb) return null;
+    if (close > bb.b1 && close <= bb.a1) return 'buy';
+    if (close < bb.b2 && close >= bb.a2) return 'sell';
+    if (close > bb.a1) return 'beyond-up';
+    if (close < bb.a2) return 'beyond-down';
+    return 'neutral';
+  }
+  const ZONE_LABEL = { buy: 'BUY ZONE', sell: 'SELL ZONE', neutral: 'NEUTRAL', 'beyond-up': 'BEYOND UPPER 2σ', 'beyond-down': 'BEYOND LOWER 2σ' };
+  const ZONE_CLASS = { buy: 'up', sell: 'down', neutral: '', 'beyond-up': 'up', 'beyond-down': 'down' };
+
+  // ---------- chart ----------
+  let chart = null, candleSeries = null, chartReady = false;
+  let m1 = [];            // [epochSecUTC, O, H, L, C]
+  let tfSec = 3600;      // 30 / 60 / 300 / 900 / 3600 / 14400 (seconds)
+  let live30s = [];      // 30s candles built from live ticks only (no M1 history can be split into 30s)
+  let lineSeries = {};    // basis, b1, b2, a1, a2
+  let dbbPrimitive = null;
+  let firstRender = true;
+  let dbbVisible = true;  // checkbox state
+  let lastSegs = [], lastMarkers = [];
+
+  const sgtTimeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: SGT, hour12: false, hour: '2-digit', minute: '2-digit' });
+  const sgtDateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: SGT, day: '2-digit', month: 'short' });
+
+  function initChart() {
+    if (typeof LightweightCharts === 'undefined') {
+      $('tvLegendOhlc').textContent = 'Chart library failed to load — check connection and refresh.';
+      return;
+    }
+    const el = $('tvChart');
+    chart = LightweightCharts.createChart(el, {
+      width: el.clientWidth,
+      height: 560,
+      layout: { background: { type: 'solid', color: '#11141a' }, textColor: '#9aa3b2', fontSize: 11 },
+      grid: { vertLines: { color: '#222834' }, horzLines: { color: '#222834' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal,
+        vertLine: { color: 'rgba(232, 235, 240, 0.5)', style: LightweightCharts.LineStyle.Dashed },
+        horzLine: { color: 'rgba(232, 235, 240, 0.5)', style: LightweightCharts.LineStyle.Dashed } },
+      rightPriceScale: { borderColor: '#262c38' },
+      timeScale: { borderColor: '#262c38', timeVisible: true, secondsVisible: true, barSpacing: 8 },
+      localization: {
+        locale: 'en-GB',
+        dateFormat: 'dd MMM',
+        timeFormatter: (time) => {
+          const ms = (typeof time === 'number' ? time : 0) * 1000;
+          const p = sgtParts(ms);
+          if (p.h === 0 && p.mi === 0) return sgtDateFmt.format(new Date(ms));
+          // 30s bars inside the same minute need seconds on the axis (SGT offset is whole hours, so UTC seconds == SGT seconds).
+          if (new Date(ms).getUTCSeconds() !== 0) return sgtTimeFmt.format(new Date(ms)) + ':' + String(new Date(ms).getUTCSeconds()).padStart(2, '0');
+          return sgtTimeFmt.format(new Date(ms));
+        }
+      }
+    });
+    candleSeries = chart.addCandlestickSeries({
+      upColor: '#26a69a', downColor: '#ef5350',
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+      borderVisible: false,
+      priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+      lastValueVisible: true, priceLineVisible: true, priceLineStyle: LightweightCharts.LineStyle.Solid
+    });
+    const line = (color, width, style) => chart.addLineSeries({
+      color, lineWidth: width, lineStyle: style || LightweightCharts.LineStyle.Solid,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
+    });
+    lineSeries.basis = line('#e8ebf0', 1);
+    lineSeries.b1 = line('#26a69a', 1);
+    lineSeries.b2 = line('#26a69a', 1);
+    lineSeries.a1 = line('#ef5350', 1, LightweightCharts.LineStyle.Dashed);
+    lineSeries.a2 = line('#ef5350', 1, LightweightCharts.LineStyle.Dashed);
+    chart.subscribeCrosshairMove((param) => {
+      if (!param || !param.seriesData) { showLegend(null, null); return; }
+      const bar = param.seriesData.get(candleSeries);
+      if (bar && bar.time !== undefined) {
+        showLegend({ t: bar.time * 1000, o: bar.open, h: bar.high, l: bar.low, c: bar.close }, bar.time);
+      } else { showLegend(null, null); }
+    });
+    chartReady = true;
+  }
+  let lastCandles = [], lastBB = [];
+  function showLegend(c, timeSec) {
+    const el = $('tvLegendOhlc');
+    if (!c) { el.textContent = 'Hover the chart for O/H/L/C.'; $('tvLegendBb').textContent = ''; return; }
+    const up = c.c >= c.o;
+    const f = (n) => Number(n).toFixed(2);
+    el.innerHTML = '<span class="lg-label">O</span> ' + f(c.o) + ' &nbsp;<span class="lg-label">H</span> ' + f(c.h) +
+      ' &nbsp;<span class="lg-label">L</span> ' + f(c.l) + ' &nbsp;<span class="lg-label">C</span> <span style="color:' +
+      (up ? '#26a69a' : '#ef5350') + '">' + f(c.c) + '</span>';
+    const idx = timeSec === null || timeSec === undefined ? -1 : lastCandles.findIndex((x) => x.time === timeSec);
+    const bb = idx >= 0 ? lastBB[idx] : null;
+    if (!dbbVisible) { $('tvLegendBb').textContent = 'Double Bollinger Bands hidden — tick the box below the chart to show them.'; return; }
+    $('tvLegendBb').textContent = bb
+      ? 'Basis ' + f(bb.basis) + ' · +1σ ' + f(bb.b1) + ' · −1σ ' + f(bb.b2) + ' · +2σ ' + f(bb.a1) + ' · −2σ ' + f(bb.a2)
+      : 'Bands need 20 candles — not yet available here.';
+  }
+
+  // Custom primitive: shade the buy zone (B1..A1, green) and sell zone (B2..A2, red)
+  // as quads between consecutive candles' band values.
+  class DbbZones {
+    constructor(chartApi, seriesApi, segs) {
+      this._chart = chartApi; this._series = seriesApi; this._segs = segs;
+      this._renderer = { draw: (target) => this._draw(target) };
+    }
+    attached(params) { this._chart = params.chart; this._series = params.series; }
+    detached() { this._chart = null; this._series = null; }
+    updateAllViews() { /* static overlay: nothing to update */ }
+    paneViews() { return [{ renderer: () => this._renderer }]; }
+    _draw(target) {
+      if (!this._chart || !this._series) return;
+      const ts = this._chart.timeScale();
+      // NOTE (Lightweight Charts v4.2.0): useMediaCoordinateSpace passes
+      // {context, mediaSize} — NOT {context, width, height}; and
+      // priceToCoordinate lives on the SERIES, not on the price scale —
+      // series.priceScale().priceToCoordinate is undefined. Both proven on the
+      // AMD page (22 Nov) — do not "fix" either back to the documented shape.
+      target.useMediaCoordinateSpace(({ context }) => {
+        for (const s of this._segs) {
+          const x0 = ts.timeToCoordinate(s.t0), x1 = ts.timeToCoordinate(s.t1);
+          const yHi0 = this._series.priceToCoordinate(s.hi0), yHi1 = this._series.priceToCoordinate(s.hi1);
+          const yLo0 = this._series.priceToCoordinate(s.lo0), yLo1 = this._series.priceToCoordinate(s.lo1);
+          if (x0 === null || x1 === null || yHi0 === null || yHi1 === null || yLo0 === null || yLo1 === null) continue;
+          if (x1 <= x0) continue;
+          context.beginPath();
+          context.moveTo(x0, yHi0);
+          context.lineTo(x1, yHi1);
+          context.lineTo(x1, yLo1);
+          context.lineTo(x0, yLo0);
+          context.closePath();
+          context.fillStyle = s.color;
+          context.fill();
+        }
+      });
+    }
+  }
+
+  function aggregate(minutes) {
+    const out = [];
+    let cur = null;
+    for (const b of m1) {
+      const bucket = Math.floor(b[0] / (minutes * 60)) * (minutes * 60);
+      if (!cur || cur.time !== bucket) {
+        if (cur) out.push(cur);
+        cur = { time: bucket, open: b[1], high: b[2], low: b[3], close: b[4] };
+      } else {
+        cur.high = Math.max(cur.high, b[2]);
+        cur.low = Math.min(cur.low, b[3]);
+        cur.close = b[4];
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function clearOverlays() {
+    if (dbbPrimitive && candleSeries.detachPrimitive) {
+      try { candleSeries.detachPrimitive(dbbPrimitive); } catch (e) { /* ignore */ }
+      dbbPrimitive = null;
+    }
+    candleSeries.setMarkers([]);
+  }
+
+  function renderAll(scrollToEnd) {
+    if (!chartReady) return;
+    // 30s has no M1 backbone — it renders the live-tick candles (may be empty just after load).
+    if (!m1.length && tfSec !== 30) return;
+    const candles = tfSec === 30 ? live30s.slice() : aggregate(tfSec / 60);
+    const bb = computeBB(candles);
+    lastCandles = candles; lastBB = bb;
+    candleSeries.setData(candles);
+    clearOverlays();
+    const put = (series, key) => {
+      const data = [];
+      for (let i = 0; i < candles.length; i++) if (bb[i]) data.push({ time: candles[i].time, value: bb[i][key] });
+      series.setData(data);
+    };
+    put(lineSeries.basis, 'basis'); put(lineSeries.b1, 'b1'); put(lineSeries.b2, 'b2');
+    put(lineSeries.a1, 'a1'); put(lineSeries.a2, 'a2');
+    // Zone shading segments between consecutive candles.
+    const segs = [];
+    for (let i = 0; i + 1 < candles.length; i++) {
+      if (!bb[i] || !bb[i + 1]) continue;
+      const t0 = candles[i].time, t1 = candles[i + 1].time;
+      segs.push({ t0, t1, hi0: bb[i].a1, hi1: bb[i + 1].a1, lo0: bb[i].b1, lo1: bb[i + 1].b1, color: 'rgba(38,166,154,0.25)' });
+      segs.push({ t0, t1, hi0: bb[i].b2, hi1: bb[i + 1].b2, lo0: bb[i].a2, lo1: bb[i + 1].a2, color: 'rgba(239,83,80,0.25)' });
+    }
+    if (dbbVisible && typeof candleSeries.attachPrimitive === 'function') {
+      dbbPrimitive = new DbbZones(chart, candleSeries, segs);
+      candleSeries.attachPrimitive(dbbPrimitive);
+    }
+    lastSegs = segs;
+    // Zone per close + consecutive-close count + confirmed-entry markers.
+    const zones = candles.map((c, i) => zoneOf(c.close, bb[i]));
+    const markers = [];
+    let runZone = null, runCount = 0;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (z === runZone) runCount += 1; else { runZone = z; runCount = 1; }
+      if ((z === 'buy' || z === 'sell') && runCount === CONFIRM_CLOSES) {
+        // Arrow only, no text — the text labels cluttered the chart (22 Nov browser check).
+        markers.push({ time: candles[i].time, position: z === 'buy' ? 'belowBar' : 'aboveBar',
+          color: z === 'buy' ? '#26a69a' : '#ef5350',
+          shape: z === 'buy' ? 'arrowUp' : 'arrowDown' });
+      }
+    }
+    candleSeries.setMarkers(dbbVisible ? markers : []);
+    lastMarkers = markers;
+    updateStatus(candles, bb, zones);
+    renderEpisodes(candles, zones);
+    updateArrows();
+    const last = candles[candles.length - 1];
+    if (last) showLegend({ t: last.time * 1000, o: last.open, h: last.high, l: last.low, c: last.close }, last.time);
+    if (scrollToEnd !== false && candles.length) {
+      if (firstRender) {
+        // First load: show the last 10 days so the five band lines are separable.
+        // The full 7-week history is still there — scroll back for it.
+        firstRender = false;
+        const to = candles[candles.length - 1].time;
+        chart.timeScale().setVisibleRange({ from: to - 10 * 24 * 3600, to });
+      } else {
+        chart.timeScale().scrollToPosition(5, false);
+      }
+    }
+  }
+
+  function updateStatus(candles, bb, zones) {
+    const i = candles.length - 1;
+    if (i < 0) return;
+    const z = zones[i], b = bb[i], c = candles[i];
+    $('lastClose').textContent = fmtPrice(c.close);
+    if (!z || !b) {
+      // Fewer than 20 candles — bands not computable yet (normal on 30s just after load).
+      const zoneEl = $('zoneNow');
+      zoneEl.textContent = 'COLLECTING…';
+      zoneEl.className = '';
+      $('zoneCount').textContent = 'Bands need 20 candles' + (tfSec === 30 ? ' — 10 min of live 30s ticks' : '');
+      $('basisNow').textContent = '—';
+      $('innerNow').textContent = '—';
+      $('outerNow').textContent = '—';
+      return;
+    }
+    let count = 0;
+    for (let j = i; j >= 0 && zones[j] === z; j--) count += 1;
+    const zoneEl = $('zoneNow');
+    zoneEl.textContent = ZONE_LABEL[z];
+    zoneEl.className = ZONE_CLASS[z];
+    const confirmed = (z === 'buy' || z === 'sell') && count >= CONFIRM_CLOSES;
+    $('zoneCount').textContent = count + ' close' + (count === 1 ? '' : 's') +
+      ((z === 'buy' || z === 'sell') ? (confirmed ? ' — confirmed' : ' — testing') : '');
+    $('basisNow').textContent = fmtPrice(b.basis);
+    $('innerNow').textContent = fmtPrice(b.b1) + ' / ' + fmtPrice(b.b2);
+    $('outerNow').textContent = fmtPrice(b.a1) + ' / ' + fmtPrice(b.a2);
+  }
+
+  // Direction arrows (30s / 1m / 5m / 15m): the zone of each timeframe's
+  // CURRENT (forming) candle, recomputed on every tick inside renderAll, so
+  // the arrows move as the live price moves. Only the last 20 closes are
+  // needed for one timeframe's bands, so this stays cheap on a 2 s tick.
+  function zoneForTf(sec) {
+    const candles = sec === 30 ? live30s : aggregate(sec / 60);
+    if (candles.length < BB_LEN) return null;
+    const tail = candles.slice(-BB_LEN);
+    let sum = 0;
+    for (const c of tail) sum += c.close;
+    const basis = sum / BB_LEN;
+    let sq = 0;
+    for (const c of tail) sq += (c.close - basis) * (c.close - basis);
+    const sd = Math.sqrt(sq / BB_LEN);
+    const bb = { basis, b1: basis + INNER_SD * sd, b2: basis - INNER_SD * sd,
+      a1: basis + OUTER_SD * sd, a2: basis - OUTER_SD * sd };
+    return zoneOf(candles[candles.length - 1].close, bb);
+  }
+  const ARROW = {
+    buy: ['▲', 'up', 'BUY ZONE'],
+    'beyond-up': ['▲', 'up', 'ABOVE 2σ'],
+    sell: ['▼', 'down', 'SELL ZONE'],
+    'beyond-down': ['▼', 'down', 'BELOW 2σ'],
+    neutral: ['—', '', 'NEUTRAL']
+  };
+  function updateArrows() {
+    const defs = [[30, 'arrow30s', '30s'], [60, 'arrow1m', '1m'], [300, 'arrow5m', '5m'], [900, 'arrow15m', '15m']];
+    for (const [sec, id, label] of defs) {
+      const el = $(id);
+      if (!el) continue;
+      const z = zoneForTf(sec);
+      if (z === null || z === undefined || !ARROW[z]) {
+        el.innerHTML = '<b>' + label + '</b> <span>…</span>';
+        continue;
+      }
+      const [sym, cls, word] = ARROW[z];
+      el.innerHTML = '<b>' + label + '</b> <span class="' + cls + '">' + sym + ' ' + word + '</span>';
+    }
+  }
+
+  function renderEpisodes(candles, zones) {    const eps = [];
+    let cur = null;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (!z) continue;
+      if (!cur || cur.zone !== z) {
+        if (cur) eps.push(cur);
+        cur = { zone: z, from: candles[i].time, to: candles[i].time, n: 1, first: candles[i].close, last: candles[i].close };
+      } else {
+        cur.to = candles[i].time; cur.n += 1; cur.last = candles[i].close;
+      }
+    }
+    if (cur) eps.push(cur);
+    const tb = document.querySelector('#episodeTable tbody');
+    tb.innerHTML = eps.slice(-12).reverse().map((e) => {
+      const move = e.last - e.first;
+      const moveTxt = (move >= 0 ? '+' : '−') + '$' + Math.abs(move).toFixed(2);
+      const cls = e.zone === 'buy' ? 'up' : e.zone === 'sell' ? 'down' : '';
+      return '<tr><td class="' + cls + '">' + ZONE_LABEL[e.zone] + '</td><td>' + fmtSGT(e.from * 1000) +
+        '</td><td>' + fmtSGT(e.to * 1000) + '</td><td>' + e.n + '</td><td>' + fmtPrice(e.first) + ' → ' +
+        fmtPrice(e.last) + '</td><td class="' + (move >= 0 ? 'up' : 'down') + '">' + moveTxt + '</td></tr>';
+    }).join('');
+  }
+
+  // ---------- data loading + live feed ----------
+  function setStatus(kind, text) {
+    const pill = $('statusPill');
+    pill.textContent = text;
+    pill.className = 'pill' + (kind === 'live' ? ' live' : kind === 'stale' ? ' stale' : kind === 'error' ? ' error' : '');
+  }
+  let lastPrice = null, failCount = 0, liveTimer = null;
+
+  async function loadHistory() {
+    try {
+      const res = await fetch('dbb-candles.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      m1 = data.map((r) => [r[0], r[1], r[2], r[3], r[4]]).sort((a, b) => a[0] - b[0]);
+      $('sourceText').textContent = 'Source: Dukascopy M1 (baked) + Biquote live';
+      // 30s history: Dukascopy tick candles (BID) baked by build-30s-candles.py.
+      // Without this the 30s view only has live ticks and shows (almost) nothing
+      // on load — Biquote's OHLC API has no 30s interval and M1 cannot be split.
+      try {
+        const res30 = await fetch('dbb-candles-30s.json', { cache: 'no-store' });
+        if (res30.ok) {
+          const data30 = await res30.json();
+          live30s = data30.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }))
+            .sort((a, b) => a.time - b.time);
+        }
+      } catch (e) { console.warn('30s history load failed:', e); }
+      renderAll();
+      setStatus('live', '● History loaded — ' + m1.length.toLocaleString() + ' M1 bars');
+      topUpBiquote();
+    } catch (e) {
+      console.warn('history load failed:', e);
+      setStatus('error', '● ERROR — could not load dbb-candles.json');
+      $('tvLegendOhlc').textContent = 'Could not load baked history — check connection and refresh.';
+    }
+  }
+
+  async function topUpBiquote() {
+    try {
+      const res = await fetch('https://biquote.io/api/XAUUSD/ohlc?interval=1m&limit=300', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : (data.data || []);
+      if (!rows.length) return;
+      const lastBaked = m1.length ? m1[m1.length - 1][0] : 0;
+      const fresh = rows.map((b) => {
+        const t = Math.floor(new Date(b.openTime).getTime() / 1000);
+        return [t, Number(b.open), Number(b.high), Number(b.low), Number(b.close)];
+      }).filter((r) => r[0] > lastBaked && r[1] > 0).sort((a, b) => a[0] - b[0]);
+      if (fresh.length) {
+        m1 = m1.concat(fresh);
+        renderAll();
+        $('updatedText').textContent = 'Last update: ' + new Date().toLocaleTimeString() + ' · topped up +' + fresh.length + ' M1 bars (Biquote)';
+      }
+    } catch (e) { console.warn('Biquote top-up failed:', e); }
+  }
+
+  async function fetchTick() {
+    const urls = [
+      { name: 'Biquote', url: 'https://biquote.io/api/XAUUSD', parse: (d) => Number(d.mid) || ((Number(d.bid) + Number(d.ask)) / 2) || null },
+      { name: 'Gold API', url: 'https://api.gold-api.com/price/XAU', parse: (d) => Number(d.price) || null }
+    ];
+    for (const src of urls) {
+      try {
+        const res = await fetch(src.url, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const price = src.parse(await res.json());
+        if (!price || price <= 0) continue;
+        onTick(price, src.name);
+        return;
+      } catch (e) { /* try next source */ }
+    }
+    failCount += 1;
+    setStatus(failCount >= 3 ? 'error' : 'stale', failCount >= 3 ? '● ERROR — live feed unavailable' : '● STALE — retrying…');
+  }
+
+  function onTick(price, srcName) {
+    if (!m1.length) return;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const bucket = Math.floor(nowSec / 60) * 60;
+    const last = m1[m1.length - 1];
+    if (last[0] === bucket) {
+      last[2] = Math.max(last[2], price);
+      last[3] = Math.min(last[3], price);
+      last[4] = price;
+    } else if (bucket > last[0]) {
+      m1.push([bucket, price, price, price, price]);
+      if (m1.length > 60000) m1 = m1.slice(-60000);
+    } else {
+      return; // stale tick for an old minute
+    }
+    lastPrice = price;
+    failCount = 0;
+    // 30s candles from the live tick stream (M1 bars cannot be split into 30s).
+    const bucket30 = Math.floor(nowSec / 30) * 30;
+    const l30 = live30s[live30s.length - 1];
+    if (!l30 || l30.time < bucket30) {
+      live30s.push({ time: bucket30, open: price, high: price, low: price, close: price });
+      if (live30s.length > 6000) live30s = live30s.slice(-6000);  // cap matches the seed size (6000 = 50 market hours)
+    } else {
+      l30.high = Math.max(l30.high, price);
+      l30.low = Math.min(l30.low, price);
+      l30.close = price;
+    }
+    setStatus('live', '● LIVE — ' + srcName);
+    $('updatedText').textContent = 'Last update: ' + new Date().toLocaleTimeString() + ' · ' + srcName;
+    renderAll(false); // live tick: update the candle, don't yank the user's scroll position
+  }
+
+  function setTf(sec, btnId) {
+    if (sec === tfSec) return;
+    tfSec = sec;
+    ['tf30sBtn', 'tf1Btn', 'tf5Btn', 'tf15Btn', 'tf60Btn', 'tf240Btn'].forEach((id) => $(id).classList.toggle('active', id === btnId));
+    const label = { 30: '30s', 60: '1m', 300: '5m', 900: '15m', 3600: '1h', 14400: '4h' }[sec];
+    $('tvLegendTitle').textContent = 'XAUUSD · ' + label + ' · Double Bollinger Bands';
+    renderAll();
+  }
+
+  $('tf30sBtn').addEventListener('click', () => setTf(30, 'tf30sBtn'));
+  $('tf1Btn').addEventListener('click', () => setTf(60, 'tf1Btn'));
+  $('tf5Btn').addEventListener('click', () => setTf(300, 'tf5Btn'));
+  $('tf15Btn').addEventListener('click', () => setTf(900, 'tf15Btn'));
+  $('tf60Btn').addEventListener('click', () => setTf(3600, 'tf60Btn'));
+  $('tf240Btn').addEventListener('click', () => setTf(14400, 'tf240Btn'));
+  $('dbbToggle').addEventListener('change', (e) => {
+    dbbVisible = e.target.checked;
+    for (const k of Object.keys(lineSeries)) lineSeries[k].applyOptions({ visible: dbbVisible });
+    if (dbbVisible) {
+      if (lastSegs.length && typeof candleSeries.attachPrimitive === 'function' && !dbbPrimitive) {
+        dbbPrimitive = new DbbZones(chart, candleSeries, lastSegs);
+        candleSeries.attachPrimitive(dbbPrimitive);
+      }
+      candleSeries.setMarkers(lastMarkers);
+    } else {
+      if (dbbPrimitive && candleSeries.detachPrimitive) {
+        try { candleSeries.detachPrimitive(dbbPrimitive); } catch (err) { /* ignore */ }
+        dbbPrimitive = null;
+      }
+      candleSeries.setMarkers([]);
+    }
+    const last = lastCandles[lastCandles.length - 1];
+    if (last) showLegend({ t: last.time * 1000, o: last.open, h: last.high, l: last.low, c: last.close }, last.time);
+  });
+  window.addEventListener('resize', () => {
+    if (chartReady) chart.applyOptions({ width: $('tvChart').clientWidth, height: 560 });
+  });
+
+  initChart();
+  loadHistory();
+  liveTimer = setInterval(fetchTick, 2000);
+  fetchTick();
+</script>
+<!-- MUSE1828-FOOTER -->
+<div class="muse1828-footer">Built by Muse1828 &middot; Kathy Lien's Double Bollinger Bands visualisation &middot; Demo/backtest data only &middot; Not financial advice &middot; Last updated 22 Nov 2026</div>
+</body>
+</html>
